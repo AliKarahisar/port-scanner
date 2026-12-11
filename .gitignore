@@ -1,4 +1,6 @@
-/port-scanner
 /.idea/
-.gitignore
+/.venv/
+__pycache__/
+*.py[cod]
 openPorts.txt
+openPorts-*.txt

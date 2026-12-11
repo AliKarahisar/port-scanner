@@ -1,0 +1,3 @@
+# Optional terminal decorations; scanning also works without these packages.
+colorama>=0.4.6,<0.5
+pyfiglet>=0.8.post1,<2
