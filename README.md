@@ -67,4 +67,45 @@ Tests cover TCP results, concurrency limits, progress and ETA, socket cleanup,
 cancellation, DNS errors, port bounds, and report writing. Integration tests
 connect only to local loopback sockets.
 
+## Code structure
+
+The CLI and reusable scanning components are separate. No additional runtime
+dependencies are required by this structure.
+
+| Module | Responsibility |
+| --- | --- |
+| `main.py` | Existing entry point and compatibility imports |
+| `pscan/cli.py` | Arguments, DNS resolution, component setup, messages and exit codes |
+| `pscan/models.py` | Immutable settings, port results, scan results and progress snapshots |
+| `pscan/probe.py` | One TCP connection attempt, error classification and socket cleanup |
+| `pscan/engine.py` | Bounded concurrency, cancellation and result collection |
+| `pscan/progress.py` | Percentage and ETA calculation with an injectable clock |
+| `pscan/console.py` | Terminal rendering and output throttling |
+| `pscan/reports.py` | TXT report writing; returns a path without printing |
+| `pscan/compat.py` | Adapters for the original helper functions and `ScanProgress` |
+
+`ScanConfig` validates options for both CLI and library callers. `TcpProbe`
+returns a `PortResult` distinguishing open, refused, timed-out, unreachable,
+and canceled attempts. Unexpected socket errors still abort the scan.
+
+The engine can be used without console output or file creation:
+
+```python
+from pscan import PortScanner, ScanConfig
+
+result = PortScanner().scan("127.0.0.1", ScanConfig(8000, 8100, timeout=0.5, workers=50))
+print(result.open_ports)
+```
+
+Pass `observer=ConsoleReporter()` from `pscan.console` to display progress, or
+implement the small `ScanObserver` protocol for another consumer. Notifications
+run on the coordinating thread; worker threads only perform connection checks.
+Each scan has its own state. Tests can inject a probe and clock without patching
+global networking or time functions.
+
+Library callers may pass a `threading.Event` as `cancel_event`. Setting it stops
+new attempts, lets active checks finish, and returns a `ScanResult` with canceled
+status and the collected results. Ctrl+C continues to propagate to the CLI,
+which exits with code 130 and does not write a report.
+
 ![screenshot](ss.png)
