@@ -1,6 +1,8 @@
 /.idea/
+/.idea
 /.venv/
 __pycache__/
 *.py[cod]
 openPorts.txt
 openPorts-*.txt
+
