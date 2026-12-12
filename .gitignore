@@ -5,4 +5,6 @@ __pycache__/
 *.py[cod]
 openPorts.txt
 openPorts-*.txt
+openPorts-*.json
+openPorts-*.csv
 

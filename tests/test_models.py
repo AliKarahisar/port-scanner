@@ -18,6 +18,8 @@ class ModelTests(unittest.TestCase):
             {"start_port": True}, {"end_port": 1.5},
             *({"timeout": value} for value in (0, -1, float("nan"), float("inf"), True, "1")),
             *({"workers": value} for value in (0, -1, 1025, 1.5, True)),
+            {"service_detection": "yes"},
+            *({"banner_timeout": value} for value in (0, -1, float("nan"), float("inf"), True)),
         ]
         for kwargs in cases:
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):

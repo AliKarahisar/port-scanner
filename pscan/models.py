@@ -20,6 +20,8 @@ class ScanConfig:
     end_port: int = 65535
     timeout: float = 1.0
     workers: int = DEFAULT_WORKERS
+    service_detection: bool = False
+    banner_timeout: float = 2.0
 
     def __post_init__(self):
         if (type(self.start_port) is not int or type(self.end_port) is not int
@@ -30,6 +32,11 @@ class ScanConfig:
             raise ValueError("Timeout must be a finite positive number")
         if type(self.workers) is not int or not 1 <= self.workers <= MAX_WORKERS:
             raise ValueError(f"Workers must be an integer between 1 and {MAX_WORKERS}")
+        if type(self.service_detection) is not bool:
+            raise ValueError("Service detection must be a boolean")
+        if (isinstance(self.banner_timeout, bool) or not isinstance(self.banner_timeout, (int, float))
+                or not math.isfinite(self.banner_timeout) or self.banner_timeout <= 0):
+            raise ValueError("Banner timeout must be a finite positive number")
 
     @property
     def ports(self) -> range:
@@ -45,9 +52,21 @@ class PortStatus(Enum):
 
 
 @dataclass(frozen=True)
+class ServiceDetection:
+    """Self-reported banner information; None service means no identification."""
+
+    service: Optional[str] = None
+    product: Optional[str] = None
+    version: Optional[str] = None
+    banner: Optional[str] = None
+
+
+@dataclass(frozen=True)
 class PortResult:
     port: int
     status: PortStatus
+    service_hint: Optional[str] = None
+    detection: Optional[ServiceDetection] = None
 
 
 class ScanStatus(Enum):

@@ -3,6 +3,7 @@
 import sys
 
 from .models import PortResult, PortStatus, ProgressSnapshot
+from .detection import safe_text
 
 
 class ConsoleReporter:
@@ -39,7 +40,16 @@ class ConsoleReporter:
             print("\r" + " " * self._width + "\r", end="", file=self._stream)
             self._width = 0
             self._last_update = None
-        print(f"[Open Port]: {result.port}", file=self._stream, flush=True)
+        hint = f" | Service hint (port-based): {result.service_hint}" if result.service_hint else ""
+        if result.detection is not None:
+            detected = result.detection
+            description = safe_text(detected.service or "unknown")
+            if detected.product:
+                description += " / " + safe_text(detected.product)
+            if detected.version:
+                description += " " + safe_text(detected.version)
+            hint = f" | Detected (banner): {description}"
+        print(f"[Open Port]: {result.port}{hint}", file=self._stream, flush=True)
 
     def close(self):
         if self._interactive and self._width:

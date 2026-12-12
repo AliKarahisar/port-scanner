@@ -1,6 +1,7 @@
 """Bounded concurrent scan orchestration without terminal or file I/O."""
 
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from dataclasses import replace
 from threading import Event
 from time import monotonic
 from typing import Optional, Protocol
@@ -8,6 +9,8 @@ from typing import Optional, Protocol
 from .models import PortResult, PortStatus, ProgressSnapshot, ScanConfig, ScanResult, ScanStatus, validate_port
 from .probe import PortProbe, TcpProbe
 from .progress import ProgressTracker
+from .services import ServiceResolver
+from .detection import BannerDetector, ServiceDetectingProbe
 
 
 class ScanObserver(Protocol):
@@ -24,12 +27,20 @@ class ScanObserver(Protocol):
 
 
 class PortScanner:
-    def __init__(self, probe: Optional[PortProbe] = None, clock=monotonic):
+    def __init__(self, probe: Optional[PortProbe] = None, clock=monotonic, *,
+                 service_resolver: Optional[ServiceResolver] = None, service_detector=None):
         self._probe = TcpProbe() if probe is None else probe
         self._clock = clock
+        self._services = ServiceResolver() if service_resolver is None else service_resolver
+        self._detector = service_detector
 
     def scan(self, target_ip: str, config: ScanConfig, *, ports=None,
-             observer: Optional[ScanObserver] = None, cancel_event: Optional[Event] = None) -> ScanResult:
+             observer: Optional[ScanObserver] = None, cancel_event: Optional[Event] = None,
+             server_name: Optional[str] = None) -> ScanResult:
+        probe = self._probe
+        if config.service_detection:
+            detector = BannerDetector() if self._detector is None else self._detector
+            probe = ServiceDetectingProbe(probe, detector, config.banner_timeout, server_name)
         ports = config.ports if ports is None else ports
         try:
             total = len(ports)
@@ -52,7 +63,7 @@ class PortScanner:
                 except StopIteration:
                     break
                 validate_port(port)
-                pending.add(executor.submit(self._probe.check, target_ip, port, config.timeout, stopped))
+                pending.add(executor.submit(probe.check, target_ip, port, config.timeout, stopped))
 
         def notify(force=False):
             snapshot = tracker.snapshot(len(results), finished=finished)
@@ -69,6 +80,8 @@ class PortScanner:
                     pending.remove(future)
                     result = future.result()
                     if result.status is not PortStatus.CANCELLED:
+                        if result.status is PortStatus.OPEN:
+                            result = replace(result, service_hint=self._services.resolve(result.port))
                         results.append(result)
                         if observer is not None:
                             observer.on_result(result)

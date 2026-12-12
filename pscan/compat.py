@@ -8,6 +8,7 @@ from .models import DEFAULT_WORKERS, PortResult, PortStatus, ScanConfig
 from .probe import TcpProbe
 from .progress import ProgressTracker
 from .reports import TextReportWriter
+from .services import ServiceResolver
 
 
 class ScanProgress:
@@ -19,7 +20,7 @@ class ScanProgress:
         self._reporter.update(self._tracker.snapshot(completed, finished), force=force)
 
     def open_port(self, port):
-        self._reporter.on_result(PortResult(port, PortStatus.OPEN))
+        self._reporter.on_result(PortResult(port, PortStatus.OPEN, ServiceResolver().resolve(port)))
 
     def close(self):
         self._reporter.close()
